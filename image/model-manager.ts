@@ -309,6 +309,16 @@ async function loadConfig(): Promise<ModelConfig> {
 }
 
 async function saveConfig(config: ModelConfig): Promise<void> {
+  // The config volume is shared, and concurrent writers (entrypoint
+  // discovery vs. add_model) can leave duplicate model ids. Dedupe on
+  // every write so a stale duplicate never persists.
+  for (const provider of Object.values(config.providers)) {
+    if (Array.isArray(provider.models)) {
+      provider.models = provider.models.filter(
+        (m, i, arr) => arr.findIndex((x) => x.id === m.id) === i
+      );
+    }
+  }
   await writeFile(
     MODELS_PATH,
     JSON.stringify(config, null, 2) + "\n",

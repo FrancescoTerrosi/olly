@@ -166,7 +166,7 @@ if jq -e . "$MODELS_FILE" >/dev/null 2>&1; then
         api: ($ep.api // $api),
         apiKey: ($ep.apiKey // $apiKey),
         baseUrl: ($ep.baseUrl // $baseUrl),
-        models: ($em + ($discovered[0] | map(select(.id as $id | ($em | any(.id == $id)) | not))))
+        models: (reduce ($em + ($discovered[0] | map(select(.id as $id | ($em | any(.id == $id)) | not))))[] as $m ([]; if any(.[]; .id == $m.id) then . else . + [$m] end))
       })
     ' "$MODELS_FILE" > "${MODELS_FILE}.new" 2>/dev/null; then
     mv "${MODELS_FILE}.new" "$MODELS_FILE"
