@@ -3,6 +3,12 @@ FROM ollama/ollama:latest
 ARG HARNESS=pi
 ENV HARNESS=$HARNESS
 
+# Some networks block plain-HTTP (port 80) apt mirrors; prefer HTTPS.
+RUN sed -i -e 's|http://archive.ubuntu.com|https://archive.ubuntu.com|g' \
+           -e 's|http://security.ubuntu.com|https://security.ubuntu.com|g' \
+           -e 's|http://ports.ubuntu.com|https://ports.ubuntu.com|g' \
+           /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg git ripgrep fd-find jq \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
