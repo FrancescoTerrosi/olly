@@ -22,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends nodejs \
 # Install only the selected harness CLI (one lean image per harness).
 RUN case "$HARNESS" in \
       pi) npm install -g --ignore-scripts @earendil-works/pi-coding-agent ;; \
+      claude) npm install -g @anthropic-ai/claude-code ;; \
       *) echo "unsupported harness: $HARNESS" >&2; exit 1 ;; \
     esac
 

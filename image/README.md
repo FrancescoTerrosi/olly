@@ -26,7 +26,7 @@ cd image && ./build.sh            # → ollama-docker:pi
 HARNESS=claude ./build.sh         # → ollama-docker:claude
 ```
 
-Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. Currently only `pi` is wired in; the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap).
+Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap).
 
 ## Configuration
 
