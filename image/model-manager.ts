@@ -121,6 +121,25 @@ async function pullOllamaModel(
       `Ollama /api/pull returned ${resp.status} for "${modelName}"`
     );
   }
+
+  // /api/pull is a streaming NDJSON endpoint; fetch resolves as soon as
+  // headers arrive, so drain the body to completion before the model is
+  // actually available to /api/show.
+  const body = await resp.text();
+  const succeeded = body.split("\n").some((line) => {
+    const trimmed = line.trim();
+    if (!trimmed) return false;
+    try {
+      return JSON.parse(trimmed).status === "success";
+    } catch {
+      return false;
+    }
+  });
+  if (!succeeded) {
+    throw new Error(
+      `Ollama /api/pull did not complete for "${modelName}"`
+    );
+  }
 }
 
 /**

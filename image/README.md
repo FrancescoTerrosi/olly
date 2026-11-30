@@ -29,6 +29,7 @@ All launcher settings are controlled via environment variables:
 | `CPUS` | `4` | Container CPU limit |
 | `PIDS_LIMIT` | `256` | Max processes inside container |
 | `NETWORK` | *(default bridge)* | Set to `none` for air-gapped mode |
+| `PROFILE` | `pi` | Named volume for config/session state (models stay shared) |
 
 ```bash
 # Tight security + air-gapped + 16 GB
@@ -59,7 +60,7 @@ This image applies several hardening measures:
 - **Workspace isolation** — Mounts a dedicated `workspace/` subdirectory, not `$(pwd)` directly
 - **Optional air-gap** — Set `NETWORK=none` to disable networking entirely
 
-State lives in two named volumes: `ollama` (models) and `pi` (agent config, including `models.json`).
+State lives in two named volumes: `ollama` (models, always shared) and a config/session volume named by `PROFILE` (default `pi`; holds `models.json` and session history). Set `PROFILE` to a different name for an isolated, throwaway session.
 
 > **Warning:** Even with these measures, the agent can read/write files in the mounted workspace and (unless air-gapped) make network requests. Treat the workspace accordingly.
 

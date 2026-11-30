@@ -26,13 +26,33 @@ export OLLAMA_HOST="${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
 
 echo 'Starting Ollama server...'
 
-ollama serve > /dev/null 2>&1 &
+OLLAMA_LOG="${OLLAMA_LOG:-/tmp/ollama-serve.log}"
+ollama serve > "$OLLAMA_LOG" 2>&1 &
+OLLAMA_PID=$!
 
-# ── Wait for Ollama to be ready ────────────────────────────────
-until curl -s "${OLLAMA_URL}/api/tags" | grep -q "models"; do
+# ── Wait for Ollama to be ready (bounded) ─────────────────────
+READY=false
+OLLAMA_START_TIMEOUT="${OLLAMA_START_TIMEOUT:-60}"
+attempt=1
+while [ "$attempt" -le "$OLLAMA_START_TIMEOUT" ]; do
+  if curl -s --max-time 2 "${OLLAMA_URL}/api/tags" | grep -q "models"; then
+    READY=true
+    break
+  fi
+  if ! kill -0 "$OLLAMA_PID" 2>/dev/null; then
+    break   # serve process died
+  fi
   echo "Ollama is booting up..."
   sleep 1
+  attempt=$((attempt + 1))
 done
+
+if [ "$READY" != true ]; then
+  echo "✗ Ollama failed to start within ${OLLAMA_START_TIMEOUT}s" >&2
+  echo "── Last 20 lines of ${OLLAMA_LOG} ──" >&2
+  tail -n 20 "$OLLAMA_LOG" >&2 || true
+  exit 1
+fi
 
 echo "Ollama is ready. Discovering models..."
 

@@ -7,16 +7,18 @@
 #   ./olly --network none           # Extra docker flags (air-gapped)
 #   IMAGE=myimage:tag ./olly        # Override image
 #   WORKSPACE=./myproj ./olly       # Override workspace path
+#   PROFILE=scratch ./olly          # Isolated config/session state
 #   MEMORY=16g CPUS=8 ./olly        # Resource limits
 # ────────────────────────────────────────────────────────────────
 
 # ── Configurable defaults ──────────────────────────────────────
-IMAGE="${IMAGE:-ollama-pi:latest}"
+IMAGE="${IMAGE:-ollama-docker:latest}"
 WORKSPACE="${WORKSPACE:-$(pwd)/workspace}"
 MEMORY="${MEMORY:-8g}"
 CPUS="${CPUS:-4}"
 PIDS_LIMIT="${PIDS_LIMIT:-256}"
 NETWORK="${NETWORK:-}"              # leave empty for default bridge; set to "none" for air-gapped
+PROFILE="${PROFILE:-pi}"            # config/session volume name; "pi" = default, persistent state
 
 # ── Create workspace dir if it doesn't exist ───────────────────
 mkdir -p "$WORKSPACE"
@@ -31,7 +33,7 @@ DOCKER_ARGS=(
     --cap-drop=ALL
     --cap-add=NET_RAW                # needed for ollama serve unless net=none
     -v "ollama:/home/olly/.ollama"
-    -v "pi:/home/olly/.pi"
+    -v "$PROFILE:/home/olly/.pi"
     -v "$WORKSPACE:/workspace"
     -it
 )
@@ -51,6 +53,7 @@ DOCKER_ARGS+=("$IMAGE")
 # ── Launch ─────────────────────────────────────────────────────
 echo "→ Image:      $IMAGE"
 echo "→ Workspace: $WORKSPACE"
+echo "→ Profile:    $PROFILE"
 echo "→ Memory:     $MEMORY  CPUs: $CPUS  Pids: $PIDS_LIMIT"
 if [ -n "$NETWORK" ]; then
     echo "→ Network:    $NETWORK"

@@ -9,7 +9,7 @@ echo "Building image: $IMAGE"
 echo "Context:        $SCRIPT_DIR"
 echo ""
 
-docker build -t "$IMAGE" "$SCRIPT_DIR"
+docker build --no-cache -t "$IMAGE" "$SCRIPT_DIR"
 
 echo ""
 echo "✓ Build complete: $IMAGE"
