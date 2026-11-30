@@ -2,28 +2,14 @@
 set -euo pipefail
 
 # ── Configurable paths ─────────────────────────────────────────────
-# OLLAMA_HOST follows Ollama's own convention and may include the
-# port (e.g. "0.0.0.0:11434") — parse it so we always build a valid
-# URL. OLLAMA_PORT is honored only when OLLAMA_HOST has no embedded
-# port. Instances set OLLAMA_HOST=0.0.0.0:11434, which must not end
-# up as "http://0.0.0.0:11434:11434".
-RAW_HOST="${OLLAMA_HOST:-127.0.0.1}"
-RAW_HOST="${RAW_HOST#*://}"           # strip scheme if present
-OLLAMA_BASE="${RAW_HOST%%/*}"         # strip any path
-if [[ "$OLLAMA_BASE" == *:* ]] && [[ "${OLLAMA_BASE##*:}" =~ ^[0-9]+$ ]]; then
-  OLLAMA_HOSTNAME="${OLLAMA_BASE%:*}"
-  OLLAMA_PORT="${OLLAMA_BASE##*:}"
-else
-  OLLAMA_HOSTNAME="$OLLAMA_BASE"
-  OLLAMA_PORT="${OLLAMA_PORT:-11434}"
-fi
-OLLAMA_URL="http://${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
+# OLLAMA_HOST/OLLAMA_PORT parsing is shared with the image HEALTHCHECK
+# via ollama-env.sh, so the entrypoint and health probe always agree on
+# the URL. It exports OLLAMA_HOST (for `ollama serve`) and OLLAMA_URL.
+. /home/olly/ollama-env.sh
+
 PI_AGENT_DIR="${PI_AGENT_DIR:-/home/olly/.pi/agent}"
 MODELS_FILE="${PI_AGENT_DIR}/models.json"
 HARNESS="${HARNESS:-pi}"
-
-# Make sure `ollama serve` binds the exact host:port we talk to
-export OLLAMA_HOST="${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
 
 echo 'Starting Ollama server...'
 

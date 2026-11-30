@@ -34,6 +34,7 @@ WORKDIR /workspace
 ENV HOME=/home/olly
 
 COPY --chown=1000:1000 entrypoint.sh /home/olly/entrypoint.sh
+COPY --chown=1000:1000 ollama-env.sh /home/olly/ollama-env.sh
 
 # pi-only extension: stage it, then install only when building the pi harness.
 COPY --chown=1000:1000 model-manager.ts /home/olly/model-manager.ts
@@ -50,7 +51,7 @@ RUN chmod +x /home/olly/entrypoint.sh
 USER 1000:1000
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=15s \
-    CMD curl -sf http://127.0.0.1:11434/api/tags || exit 1
+    CMD . /home/olly/ollama-env.sh && curl -sf "$OLLAMA_URL/api/tags" || exit 1
 
 ENTRYPOINT ["/home/olly/entrypoint.sh"]
 
