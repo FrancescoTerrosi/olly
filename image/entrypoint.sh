@@ -174,5 +174,18 @@ echo "Discovered $(echo "$MODEL_NAMES" | wc -l) model(s)."
 
 fi
 
+# ── Harness-specific environment ─────────────────────────────────
+case "$HARNESS" in
+  claude)
+    # Keep Claude Code from phoning home: disable telemetry, error
+    # reporting, surveys/auto-updates, and the plugin marketplace.
+    # (WebFetch's domain preflight is a settings.json key, not env.)
+    export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    export DISABLE_TELEMETRY=1
+    export DISABLE_ERROR_REPORTING=1
+    export CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1
+    ;;
+esac
+
 echo "Launching harness: $HARNESS"
 exec ollama launch "$HARNESS"

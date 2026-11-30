@@ -26,7 +26,7 @@ cd image && ./build.sh            # → ollama-docker:pi
 HARNESS=claude ./build.sh         # → ollama-docker:claude
 ```
 
-Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap).
+Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap). The `claude` image disables Claude Code telemetry, error reporting, surveys/auto-updates, and the plugin marketplace by default; for a hard guarantee run it air-gapped (`NETWORK=none`) — the WebFetch domain-preflight check is the one thing env vars don't cover (`skipWebFetchPreflight` in `~/.claude/settings.json`).
 
 ## Configuration
 
