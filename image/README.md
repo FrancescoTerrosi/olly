@@ -1,11 +1,11 @@
-# Ollama + Pi Coding Agent — Docker Setup
+# Ollama + Coding Harness — Docker Setup
 
-One container, one command — Ollama serving local models with the Pi Coding Agent on top.
+One container, one command — Ollama serving local models with a coding harness on top (Pi by default; one image per harness).
 
 ## Quick Start
 
 ```bash
-# 1. Build the image
+# 1. Build the image (defaults to the Pi harness)
 cd image && ./build.sh
 
 # 2. Pull at least one model into the 'ollama' volume, e.g.:
@@ -15,7 +15,18 @@ docker run --rm -v ollama:/root/.ollama ollama/ollama:latest pull llama3.1:8b
 ./olly
 ```
 
-The entrypoint auto-discovers every model in the volume at startup and registers it in Pi's `models.json`.
+For the Pi harness, the entrypoint auto-discovers every model in the volume at startup and registers it in Pi's `models.json`.
+
+## Harnesses
+
+The image is built for **one harness at a time** to keep it lean. The harness is chosen at build time via `HARNESS` (default `pi`) and the image is tagged `ollama-docker:<harness>`:
+
+```bash
+cd image && ./build.sh            # → ollama-docker:pi
+HARNESS=claude ./build.sh         # → ollama-docker:claude
+```
+
+Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. Currently only `pi` is wired in; the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap).
 
 ## Configuration
 
@@ -23,7 +34,7 @@ All launcher settings are controlled via environment variables:
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `IMAGE` | `ollama-docker:latest` | Docker image to run |
+| `IMAGE` | `ollama-docker:pi` | Docker image to run (selects the harness image) |
 | `WORKSPACE` | `$(pwd)/workspace` | Host directory mounted at `/workspace` |
 | `MEMORY` | `8g` | Container memory limit |
 | `CPUS` | `4` | Container CPU limit |
@@ -49,6 +60,7 @@ Extra flags given on the command line are passed straight to `docker run`:
 | `OLLAMA_HOST` | `127.0.0.1` | Ollama listen address (may include `:port`) |
 | `OLLAMA_PORT` | `11434` | Ollama listen port (used only if `OLLAMA_HOST` has no port) |
 | `PI_AGENT_DIR` | `/home/olly/.pi/agent` | Pi config directory |
+| `HARNESS` | `pi` | Harness to launch (baked in at build time) |
 
 ## Security
 
@@ -73,7 +85,7 @@ The Pi agent ships with `add_model`, `remove_model`, and `list_models` tools. Mo
 | File | Purpose |
 |------|---------|
 | `image/Dockerfile` | Builds the container image |
-| `image/entrypoint.sh` | Startup script: boot Ollama, discover models, launch Pi |
+| `image/entrypoint.sh` | Startup script: boot Ollama, discover models (pi), launch harness |
 | `image/model-manager.ts` | Pi extension for model management tools |
-| `image/build.sh` | One-command image builder |
+| `image/build.sh` | One-command image builder (tags by `HARNESS`) |
 | `olly` | Convenience launcher script (repo root) |

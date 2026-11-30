@@ -1,5 +1,8 @@
 FROM ollama/ollama:latest
 
+ARG HARNESS=pi
+ENV HARNESS=$HARNESS
+
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gnupg git ripgrep fd-find jq \
     && mkdir -p /etc/apt/keyrings \
     && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
@@ -10,9 +13,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends nodejs \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
-RUN npm install -g --ignore-scripts @earendil-works/pi-coding-agent
+# Install only the selected harness CLI (one lean image per harness).
+RUN case "$HARNESS" in \
+      pi) npm install -g --ignore-scripts @earendil-works/pi-coding-agent ;; \
+      *) echo "unsupported harness: $HARNESS" >&2; exit 1 ;; \
+    esac
 
-RUN mkdir -p /home/olly/.ollama /home/olly/.pi/agent/extensions && chown -R 1000:1000 /home/olly
+RUN mkdir -p /home/olly/.ollama && chown -R 1000:1000 /home/olly
 
 RUN mkdir -p /workspace && chown -R 1000:1000 /workspace
 
@@ -21,7 +28,16 @@ WORKDIR /workspace
 ENV HOME=/home/olly
 
 COPY --chown=1000:1000 entrypoint.sh /home/olly/entrypoint.sh
-COPY --chown=1000:1000 model-manager.ts /home/olly/.pi/agent/extensions/
+
+# pi-only extension: stage it, then install only when building the pi harness.
+COPY --chown=1000:1000 model-manager.ts /home/olly/model-manager.ts
+RUN if [ "$HARNESS" = "pi" ]; then \
+      mkdir -p /home/olly/.pi/agent/extensions && \
+      mv /home/olly/model-manager.ts /home/olly/.pi/agent/extensions/ && \
+      chown -R 1000:1000 /home/olly/.pi; \
+    else \
+      rm -f /home/olly/model-manager.ts; \
+    fi
 
 RUN chmod +x /home/olly/entrypoint.sh
 

@@ -12,7 +12,7 @@
 # ────────────────────────────────────────────────────────────────
 
 # ── Configurable defaults ──────────────────────────────────────
-IMAGE="${IMAGE:-ollama-docker:latest}"
+IMAGE="${IMAGE:-ollama-docker:pi}"
 WORKSPACE="${WORKSPACE:-$(pwd)/workspace}"
 MEMORY="${MEMORY:-8g}"
 CPUS="${CPUS:-4}"

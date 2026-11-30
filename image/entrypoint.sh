@@ -20,6 +20,7 @@ fi
 OLLAMA_URL="http://${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
 PI_AGENT_DIR="${PI_AGENT_DIR:-/home/olly/.pi/agent}"
 MODELS_FILE="${PI_AGENT_DIR}/models.json"
+HARNESS="${HARNESS:-pi}"
 
 # Make sure `ollama serve` binds the exact host:port we talk to
 export OLLAMA_HOST="${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
@@ -53,6 +54,8 @@ if [ "$READY" != true ]; then
   tail -n 20 "$OLLAMA_LOG" >&2 || true
   exit 1
 fi
+
+if [ "$HARNESS" = "pi" ]; then
 
 echo "Ollama is ready. Discovering models..."
 
@@ -93,8 +96,7 @@ if [ -z "$MODEL_NAMES" ]; then
 EOF
   fi
 
-  echo "Launching Pi Harness (no models available)..."
-  exec ollama launch pi
+  echo "No models available — Pi will launch with an empty model list."
 fi
 
 # ── Build discovered model entries ─────────────────────────────
@@ -183,5 +185,8 @@ rm -f "$TMP_DISCOVERED"
 
 echo ""
 echo "Discovered $(echo "$MODEL_NAMES" | wc -l) model(s)."
-echo "Launching Pi Harness..."
-exec ollama launch pi
+
+fi
+
+echo "Launching harness: $HARNESS"
+exec ollama launch "$HARNESS"
