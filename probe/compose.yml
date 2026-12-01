@@ -1,0 +1,30 @@
+# Opt-in egress probe for the ollama-docker sandbox.
+#
+# Deliberately NOT part of `olly`: it runs only when you explicitly start it,
+# and stops cleanly. It captures host-level traffic (which includes the
+# sandbox container's outbound connections) to a pcap for offline analysis.
+#
+# Start:  docker compose -f probe/compose.yml up -d
+# Run:    ./olly          # as usual
+# Stop:   docker compose -f probe/compose.yml down
+# Output: probe/logs/egress.pcap
+
+services:
+  capture:
+    image: nicolaka/netshoot            # ships tcpdump + tshark
+    container_name: olly-egress-probe
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    volumes:
+      - ./logs:/logs
+    command:
+      - tcpdump
+      - -i
+      - any
+      - -s
+      - "0"                              # full packet (needed for DNS + TLS SNI)
+      - -U                               # write packets as they arrive (no buffering)
+      - -w
+      - /logs/egress.pcap

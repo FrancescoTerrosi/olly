@@ -2,37 +2,46 @@
 set -euo pipefail
 
 # ── Configurable paths ─────────────────────────────────────────────
-# OLLAMA_HOST follows Ollama's own convention and may include the
-# port (e.g. "0.0.0.0:11434") — parse it so we always build a valid
-# URL. OLLAMA_PORT is honored only when OLLAMA_HOST has no embedded
-# port. Instances set OLLAMA_HOST=0.0.0.0:11434, which must not end
-# up as "http://0.0.0.0:11434:11434".
-RAW_HOST="${OLLAMA_HOST:-127.0.0.1}"
-RAW_HOST="${RAW_HOST#*://}"           # strip scheme if present
-OLLAMA_BASE="${RAW_HOST%%/*}"         # strip any path
-if [[ "$OLLAMA_BASE" == *:* ]] && [[ "${OLLAMA_BASE##*:}" =~ ^[0-9]+$ ]]; then
-  OLLAMA_HOSTNAME="${OLLAMA_BASE%:*}"
-  OLLAMA_PORT="${OLLAMA_BASE##*:}"
-else
-  OLLAMA_HOSTNAME="$OLLAMA_BASE"
-  OLLAMA_PORT="${OLLAMA_PORT:-11434}"
-fi
-OLLAMA_URL="http://${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
+# OLLAMA_HOST/OLLAMA_PORT parsing is shared with the image HEALTHCHECK
+# via ollama-env.sh, so the entrypoint and health probe always agree on
+# the URL. It exports OLLAMA_HOST (for `ollama serve`) and OLLAMA_URL.
+. /home/olly/ollama-env.sh
+
 PI_AGENT_DIR="${PI_AGENT_DIR:-/home/olly/.pi/agent}"
 MODELS_FILE="${PI_AGENT_DIR}/models.json"
-
-# Make sure `ollama serve` binds the exact host:port we talk to
-export OLLAMA_HOST="${OLLAMA_HOSTNAME}:${OLLAMA_PORT}"
+HARNESS="${HARNESS:-pi}"
 
 echo 'Starting Ollama server...'
 
-ollama serve > /dev/null 2>&1 &
+OLLAMA_LOG="${OLLAMA_LOG:-/tmp/ollama-serve.log}"
+ollama serve > "$OLLAMA_LOG" 2>&1 &
+OLLAMA_PID=$!
 
-# ── Wait for Ollama to be ready ────────────────────────────────
-until curl -s "${OLLAMA_URL}/api/tags" | grep -q "models"; do
+# ── Wait for Ollama to be ready (bounded) ─────────────────────
+READY=false
+OLLAMA_START_TIMEOUT="${OLLAMA_START_TIMEOUT:-60}"
+attempt=1
+while [ "$attempt" -le "$OLLAMA_START_TIMEOUT" ]; do
+  if curl -s --max-time 2 "${OLLAMA_URL}/api/tags" | grep -q "models"; then
+    READY=true
+    break
+  fi
+  if ! kill -0 "$OLLAMA_PID" 2>/dev/null; then
+    break   # serve process died
+  fi
   echo "Ollama is booting up..."
   sleep 1
+  attempt=$((attempt + 1))
 done
+
+if [ "$READY" != true ]; then
+  echo "✗ Ollama failed to start within ${OLLAMA_START_TIMEOUT}s" >&2
+  echo "── Last 20 lines of ${OLLAMA_LOG} ──" >&2
+  tail -n 20 "$OLLAMA_LOG" >&2 || true
+  exit 1
+fi
+
+if [ "$HARNESS" = "pi" ]; then
 
 echo "Ollama is ready. Discovering models..."
 
@@ -73,8 +82,7 @@ if [ -z "$MODEL_NAMES" ]; then
 EOF
   fi
 
-  echo "Launching Pi Harness (no models available)..."
-  exec ollama launch pi
+  echo "No models available — Pi will launch with an empty model list."
 fi
 
 # ── Build discovered model entries ─────────────────────────────
@@ -144,7 +152,7 @@ if jq -e . "$MODELS_FILE" >/dev/null 2>&1; then
         api: ($ep.api // $api),
         apiKey: ($ep.apiKey // $apiKey),
         baseUrl: ($ep.baseUrl // $baseUrl),
-        models: ($em + ($discovered[0] | map(select(.id as $id | ($em | any(.id == $id)) | not))))
+        models: (reduce ($em + ($discovered[0] | map(select(.id as $id | ($em | any(.id == $id)) | not))))[] as $m ([]; if any(.[]; .id == $m.id) then . else . + [$m] end))
       })
     ' "$MODELS_FILE" > "${MODELS_FILE}.new" 2>/dev/null; then
     mv "${MODELS_FILE}.new" "$MODELS_FILE"
@@ -163,5 +171,21 @@ rm -f "$TMP_DISCOVERED"
 
 echo ""
 echo "Discovered $(echo "$MODEL_NAMES" | wc -l) model(s)."
-echo "Launching Pi Harness..."
-exec ollama launch pi
+
+fi
+
+# ── Harness-specific environment ─────────────────────────────────
+case "$HARNESS" in
+  claude)
+    # Keep Claude Code from phoning home: disable telemetry, error
+    # reporting, surveys/auto-updates, and the plugin marketplace.
+    # (WebFetch's domain preflight is a settings.json key, not env.)
+    export CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+    export DISABLE_TELEMETRY=1
+    export DISABLE_ERROR_REPORTING=1
+    export CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL=1
+    ;;
+esac
+
+echo "Launching harness: $HARNESS"
+exec ollama launch "$HARNESS"
