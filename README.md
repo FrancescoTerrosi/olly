@@ -8,7 +8,7 @@ is built per harness.
 
 ```bash
 cd image && ./build.sh              # builds ollama-docker:pi
-docker run --rm -v ollama:/root/.ollama ollama/ollama:latest pull llama3.1:8b
+docker run --rm -v ollama:/home/olly/.ollama --entrypoint ollama ollama-docker:pi pull llama3.1:8b
 ./olly                              # launch (pi)
 ```
 
@@ -38,6 +38,6 @@ on a single shared `ollama` volume.
 
 ## Security
 
-Non-root (uid 1000), `--cap-drop=ALL`, memory/CPU/pid limits, workspace
+Non-root (user `olly`, uid 1000), `--cap-drop=ALL`, memory/CPU/pid limits, workspace
 isolation, optional air-gap (`NETWORK=none`). See [`image/README.md`](image/README.md)
 for the full model.

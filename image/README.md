@@ -9,7 +9,7 @@ One container, one command — Ollama serving local models with a coding harness
 cd image && ./build.sh
 
 # 2. Pull at least one model into the 'ollama' volume, e.g.:
-docker run --rm -v ollama:/root/.ollama ollama/ollama:latest pull llama3.1:8b
+docker run --rm -v ollama:/home/olly/.ollama --entrypoint ollama ollama-docker:pi pull llama3.1:8b
 
 # 3. Launch (from the repo root)
 ./olly
@@ -69,7 +69,7 @@ Extra flags given on the command line are passed straight to `docker run`:
 
 This image applies several hardening measures:
 
-- **Non-root user** — everything runs as uid 1000 (`HOME=/home/olly`)
+- **Non-root user** — everything runs as user `olly` (uid/gid 1000, `HOME=/home/olly`)
 - **Capability drop** — `--cap-drop=ALL` with only `NET_RAW` added back
 - **Resource limits** — Memory, CPU, and pid limits applied by default
 - **Workspace isolation** — Mounts a dedicated `workspace/` subdirectory, not `$(pwd)` directly
