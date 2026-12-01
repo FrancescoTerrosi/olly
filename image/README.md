@@ -26,7 +26,7 @@ cd image && ./build.sh            # → ollama-docker:pi
 HARNESS=claude ./build.sh         # → ollama-docker:claude
 ```
 
-Run a harness with `./olly <harness>` (e.g. `./olly claude`); the harness arg just selects the `ollama-docker:<harness>` image and its config volume. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap). The `claude` image disables Claude Code telemetry, error reporting, surveys/auto-updates, and the plugin marketplace by default; for a hard guarantee run it air-gapped (`NETWORK=none`) — the WebFetch domain-preflight check is the one thing env vars don't cover (`skipWebFetchPreflight` in `~/.claude/settings.json`).
+Run a harness with `./olly <harness>` (e.g. `./olly claude`); the harness arg just selects the `ollama-docker:<harness>` image and its config volume. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) launches via `ollama launch claude`. Known upstream quirk: Ollama maps all of Claude Code's model tiers to one model ([ollama/ollama#15619](https://github.com/ollama/ollama/issues/15619)), and Claude Code's picker is tier-based (opus/sonnet/haiku/fable/subagent) rather than pi's full catalog — though any Ollama model is still reachable by ID (`/model <id>` or `--model`). Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap). The `claude` image disables Claude Code telemetry, error reporting, surveys/auto-updates, and the plugin marketplace by default; for a hard guarantee run it air-gapped (`NETWORK=none`) — the WebFetch domain-preflight check is the one thing env vars don't cover (`skipWebFetchPreflight` in `~/.claude/settings.json`).
 
 ## Configuration
 
@@ -35,7 +35,7 @@ All launcher settings are controlled via environment variables:
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `IMAGE` | `ollama-docker:pi` | Docker image to run (selects the harness image) |
-| `WORKSPACE` | `$(pwd)/workspace` | Host directory mounted at `/workspace` |
+| `WORKSPACE` | `$(pwd)/workspace` | Host directory mounted at `/workspace` (run from the repo root to share it; elsewhere gets a fresh empty workspace) |
 | `MEMORY` | `8g` | Container memory limit |
 | `CPUS` | `4` | Container CPU limit |
 | `PIDS_LIMIT` | `256` | Max processes inside container |
@@ -60,6 +60,8 @@ Extra flags given on the command line are passed straight to `docker run`:
 |----------|---------|---------|
 | `OLLAMA_HOST` | `127.0.0.1` | Ollama listen address (may include `:port`) |
 | `OLLAMA_PORT` | `11434` | Ollama listen port (used only if `OLLAMA_HOST` has no port) |
+| `OLLAMA_LOG` | `/tmp/ollama-serve.log` | Where `ollama serve` logs are written |
+| `OLLAMA_START_TIMEOUT` | `60` | Seconds to wait for Ollama to become ready before failing |
 | `PI_AGENT_DIR` | `/home/olly/.pi/agent` | Pi config directory |
 | `HARNESS` | `pi` | Harness to launch (baked in at build time) |
 
@@ -81,12 +83,18 @@ State lives in two named volumes: `ollama` (models, always shared across harness
 
 The Pi agent ships with `add_model`, `remove_model`, and `list_models` tools. Models are auto-discovered and merged into `models.json` at startup — existing entries (including models added at runtime) are never clobbered. The extension resolves the config path the same way pi itself does (`MODELS_PATH` override, then the agent dir), so it works for any user the agent runs as.
 
+## Egress probe (opt-in)
+
+A standalone capture sidecar in [`probe/`](../probe/README.md) records the sandbox's outbound connections for evidence gathering. It is fully decoupled from `olly` — start with `docker compose -f probe/compose.yml up -d`, stop with `docker compose -f probe/compose.yml down`, then inspect TLS SNI / DNS in `probe/logs/`. It never runs unless you start it.
+
 ## Files
 
 | File | Purpose |
 |------|---------|
 | `image/Dockerfile` | Builds the container image |
 | `image/entrypoint.sh` | Startup script: boot Ollama, discover models (pi), launch harness |
+| `image/ollama-env.sh` | Shared `OLLAMA_HOST`/`OLLAMA_PORT` parsing (entrypoint + HEALTHCHECK) |
 | `image/model-manager.ts` | Pi extension for model management tools |
 | `image/build.sh` | One-command image builder (tags by `HARNESS`) |
-| `olly` | Convenience launcher script (repo root) |
+| `olly` | Convenience launcher script (repo root; `./olly <harness>`) |
+| `probe/` | Opt-in egress probe (see above) |
