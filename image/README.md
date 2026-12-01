@@ -26,7 +26,7 @@ cd image && ./build.sh            # → ollama-docker:pi
 HARNESS=claude ./build.sh         # → ollama-docker:claude
 ```
 
-Run a specific harness image with `IMAGE=ollama-docker:<harness> ./olly`. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap). The `claude` image disables Claude Code telemetry, error reporting, surveys/auto-updates, and the plugin marketplace by default; for a hard guarantee run it air-gapped (`NETWORK=none`) — the WebFetch domain-preflight check is the one thing env vars don't cover (`skipWebFetchPreflight` in `~/.claude/settings.json`).
+Run a harness with `./olly <harness>` (e.g. `./olly claude`); the harness arg just selects the `ollama-docker:<harness>` image and its config volume. `pi` and `claude` are wired in — the Dockerfile's `HARNESS` case is extended one harness at a time as each CLI's install step is verified. `claude` (Claude Code) is installed but not yet runtime-verified against `ollama launch claude`. Non-pi harnesses use Ollama's model selection directly (no `models.json` bootstrap). The `claude` image disables Claude Code telemetry, error reporting, surveys/auto-updates, and the plugin marketplace by default; for a hard guarantee run it air-gapped (`NETWORK=none`) — the WebFetch domain-preflight check is the one thing env vars don't cover (`skipWebFetchPreflight` in `~/.claude/settings.json`).
 
 ## Configuration
 
@@ -40,7 +40,8 @@ All launcher settings are controlled via environment variables:
 | `CPUS` | `4` | Container CPU limit |
 | `PIDS_LIMIT` | `256` | Max processes inside container |
 | `NETWORK` | *(default bridge)* | Set to `none` for air-gapped mode |
-| `PROFILE` | `pi` | Named volume for config/session state (models stay shared) |
+| `HARNESS` | `pi` | Harness to run (same as `./olly <harness>`) |
+| `PROFILE` | `<harness>` | Named volume for config/session state (default = harness name; models stay shared) |
 
 ```bash
 # Tight security + air-gapped + 16 GB
@@ -72,7 +73,7 @@ This image applies several hardening measures:
 - **Workspace isolation** — Mounts a dedicated `workspace/` subdirectory, not `$(pwd)` directly
 - **Optional air-gap** — Set `NETWORK=none` to disable networking entirely
 
-State lives in two named volumes: `ollama` (models, always shared) and a config/session volume named by `PROFILE` (default `pi`; holds `models.json` and session history). Set `PROFILE` to a different name for an isolated, throwaway session.
+State lives in two named volumes: `ollama` (models, always shared across harnesses) and a per-harness config/session volume named by `PROFILE` (defaults to the harness name, e.g. `pi` or `claude`), mounted at each harness's own config directory. Harnesses never see each other's config. Set `PROFILE` to a different name for an isolated, throwaway session.
 
 > **Warning:** Even with these measures, the agent can read/write files in the mounted workspace and (unless air-gapped) make network requests. Treat the workspace accordingly.
 

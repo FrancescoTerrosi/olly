@@ -3,22 +3,40 @@
 # olly — Launch Ollama + Pi Coding Agent in Docker
 # ────────────────────────────────────────────────────────────────
 # Usage:
-#   ./olly                          # Default launch
-#   ./olly --network none           # Extra docker flags (air-gapped)
-#   IMAGE=myimage:tag ./olly        # Override image
+#   ./olly                          # Default launch (pi harness)
+#   ./olly claude                   # Launch the Claude Code harness
+#   ./olly pi --network none        # pi, air-gapped
+#   ./olly claude --network none    # claude, air-gapped
+#   IMAGE=myimage:tag ./olly        # Override image (custom build)
 #   WORKSPACE=./myproj ./olly       # Override workspace path
 #   PROFILE=scratch ./olly          # Isolated config/session state
 #   MEMORY=16g CPUS=8 ./olly        # Resource limits
 # ────────────────────────────────────────────────────────────────
 
+# ── Harness selection ─────────────────────────────────────────
+# First non-flag argument names the harness (default: pi).
+HARNESS="${HARNESS:-pi}"
+if [ $# -gt 0 ] && [ "${1:0:1}" != "-" ]; then
+    HARNESS="$1"
+    shift
+fi
+
 # ── Configurable defaults ──────────────────────────────────────
-IMAGE="${IMAGE:-ollama-docker:pi}"
+IMAGE="${IMAGE:-ollama-docker:$HARNESS}"
 WORKSPACE="${WORKSPACE:-$(pwd)/workspace}"
 MEMORY="${MEMORY:-8g}"
 CPUS="${CPUS:-4}"
 PIDS_LIMIT="${PIDS_LIMIT:-256}"
 NETWORK="${NETWORK:-}"              # leave empty for default bridge; set to "none" for air-gapped
-PROFILE="${PROFILE:-pi}"            # config/session volume name; "pi" = default, persistent state
+PROFILE="${PROFILE:-$HARNESS}"      # config/session volume name; default = harness
+
+# Per-harness config directory inside the container (each harness
+# gets its own volume and never sees the others').
+case "$HARNESS" in
+    pi)     CONFIG_DIR=/home/olly/.pi ;;
+    claude) CONFIG_DIR=/home/olly/.claude ;;
+    *)      CONFIG_DIR="/home/olly/.config/$HARNESS" ;;
+esac
 
 # ── Create workspace dir if it doesn't exist ───────────────────
 mkdir -p "$WORKSPACE"
@@ -33,7 +51,7 @@ DOCKER_ARGS=(
     --cap-drop=ALL
     --cap-add=NET_RAW                # needed for ollama serve unless net=none
     -v "ollama:/home/olly/.ollama"
-    -v "$PROFILE:/home/olly/.pi"
+    -v "$PROFILE:$CONFIG_DIR"
     -v "$WORKSPACE:/workspace"
     -it
 )
@@ -51,6 +69,7 @@ fi
 DOCKER_ARGS+=("$IMAGE")
 
 # ── Launch ─────────────────────────────────────────────────────
+echo "→ Harness:    $HARNESS"
 echo "→ Image:      $IMAGE"
 echo "→ Workspace: $WORKSPACE"
 echo "→ Profile:    $PROFILE"
